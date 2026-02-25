@@ -1,7 +1,13 @@
-venv/
+# Python
 __pycache__/
+*.pyc
+venv/
+
+# YOLO / ML
+*.pt
 runs/
 datasets/
-*.pt
-*.onnx
-*.weights
+
+# Outputs
+*.xlsx
+*.csv
