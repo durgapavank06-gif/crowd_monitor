@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CrowdSense — AI Monitoring</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#030712; --bg2:#0a0f1a; --panel:#0d1424; --panel2:#111827;
+      --border:#1f2d45; --border2:#263548;
+      --accent:#00c8ff; --accent2:#0090cc; --glow:rgba(0,200,255,0.15);
+      --safe:#10b981; --safe-glow:rgba(16,185,129,0.2);
+      --moderate:#f59e0b; --moderate-glow:rgba(245,158,11,0.2);
+      --danger:#ef4444; --danger-glow:rgba(239,68,68,0.2);
+      --text:#e2e8f0; --text2:#94a3b8; --text3:#4b5e78;
+      --orbitron:'Orbitron',monospace; --inter:'Inter',sans-serif;
+    }
+    html,body{height:100%;}
+    body{background:var(--bg);color:var(--text);font-family:var(--inter);min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;}
+    body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,200,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,200,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+    body::after{content:'';position:fixed;top:-200px;left:50%;transform:translateX(-50%);width:800px;height:400px;background:radial-gradient(ellipse,rgba(0,200,255,0.06) 0%,transparent 70%);pointer-events:none;z-index:0;}
+
+    header{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:64px;background:rgba(13,20,36,0.95);border-bottom:1px solid var(--border);backdrop-filter:blur(10px);}
+    .logo-area{display:flex;align-items:center;gap:14px;}
+    .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;box-shadow:0 0 20px rgba(0,200,255,0.3);}
+    .logo-text{font-family:var(--orbitron);font-size:1.1rem;font-weight:700;color:var(--accent);letter-spacing:0.15em;}
+    .logo-sub{font-size:0.65rem;color:var(--text3);letter-spacing:0.1em;margin-top:2px;}
+    .status-pill{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--border2);border-radius:20px;padding:6px 14px;font-size:0.72rem;color:var(--text2);font-family:var(--orbitron);letter-spacing:0.05em;}
+    .live-dot{width:8px;height:8px;background:var(--danger);border-radius:50%;animation:blink 1s infinite;box-shadow:0 0 6px var(--danger);}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+    .header-right{display:flex;align-items:center;gap:20px;font-size:0.72rem;color:var(--text3);font-family:var(--orbitron);}
+    .header-stat{text-align:center;}
+    .header-stat-val{color:var(--accent);font-size:0.85rem;}
+    .header-stat-label{font-size:0.55rem;color:var(--text3);margin-top:1px;}
+    .divider{width:1px;height:30px;background:var(--border2);}
+
+    main{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:1fr 340px;gap:20px;padding:20px 32px 24px;}
+    .left-col{display:flex;flex-direction:column;gap:16px;}
+
+    .video-wrapper{position:relative;background:var(--panel);border:1px solid var(--border2);border-radius:12px;overflow:hidden;flex:1;min-height:320px;box-shadow:0 0 40px rgba(0,0,0,0.5),inset 0 0 0 1px rgba(255,255,255,0.03);}
+    .video-wrapper img{width:100%;height:100%;object-fit:cover;display:block;}
+    .corner{position:absolute;width:16px;height:16px;}
+    .corner.tl{top:10px;left:10px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);}
+    .corner.tr{top:10px;right:10px;border-top:2px solid var(--accent);border-right:2px solid var(--accent);}
+    .corner.bl{bottom:10px;left:10px;border-bottom:2px solid var(--accent);border-left:2px solid var(--accent);}
+    .corner.br{bottom:10px;right:10px;border-bottom:2px solid var(--accent);border-right:2px solid var(--accent);}
+    .cam-label{position:absolute;top:16px;left:20px;display:flex;align-items:center;gap:8px;background:rgba(3,7,18,0.85);border:1px solid var(--border2);border-radius:6px;padding:5px 12px;font-family:var(--orbitron);font-size:0.65rem;color:var(--text2);backdrop-filter:blur(8px);}
+    .source-badge{position:absolute;top:16px;right:20px;background:rgba(3,7,18,0.85);border:1px solid var(--border2);border-radius:6px;padding:5px 12px;font-family:var(--orbitron);font-size:0.6rem;color:var(--text3);backdrop-filter:blur(8px);}
+    .alert-overlay{position:absolute;inset:0;border:3px solid var(--danger);border-radius:12px;pointer-events:none;opacity:0;transition:opacity 0.3s;box-shadow:inset 0 0 30px rgba(239,68,68,0.15);}
+    .alert-overlay.show{opacity:1;animation:alert-pulse 0.8s infinite;}
+    @keyframes alert-pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+    .alert-banner{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(239,68,68,0.9);border-radius:6px;padding:8px 20px;font-family:var(--orbitron);font-size:0.75rem;letter-spacing:0.1em;color:white;display:none;backdrop-filter:blur(8px);box-shadow:0 0 20px rgba(239,68,68,0.4);}
+    .alert-banner.show{display:block;animation:slide-up 0.3s ease;}
+    @keyframes slide-up{from{transform:translateX(-50%) translateY(10px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+
+    /* Upload Panel */
+    .upload-panel{background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:16px 20px;}
+    .upload-panel-inner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+    .source-tabs{display:flex;gap:6px;}
+    .source-tab{padding:7px 14px;border-radius:6px;font-family:var(--orbitron);font-size:0.65rem;letter-spacing:0.05em;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--text3);transition:all 0.2s;}
+    .source-tab.active{background:rgba(0,200,255,0.12);border-color:var(--accent);color:var(--accent);}
+    .upload-zone{flex:1;display:flex;align-items:center;gap:10px;}
+    .file-input-wrap{position:relative;flex:1;}
+    .file-input-wrap input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;}
+    .file-input-label{display:flex;align-items:center;gap:8px;padding:8px 14px;background:rgba(255,255,255,0.04);border:1px dashed var(--border2);border-radius:7px;font-size:0.72rem;color:var(--text2);cursor:pointer;transition:all 0.2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .file-input-label:hover{border-color:var(--accent);color:var(--accent);}
+    .upload-btn{padding:8px 16px;background:rgba(0,200,255,0.1);border:1px solid rgba(0,200,255,0.3);color:var(--accent);border-radius:7px;font-family:var(--orbitron);font-size:0.65rem;cursor:pointer;white-space:nowrap;transition:all 0.2s;letter-spacing:0.05em;}
+    .upload-btn:hover{background:rgba(0,200,255,0.18);border-color:var(--accent);}
+    .upload-status{font-size:0.65rem;color:var(--text3);font-family:var(--orbitron);}
+
+    .chart-card{background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:16px 20px;height:150px;}
+    .chart-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+    .chart-title{font-family:var(--orbitron);font-size:0.65rem;color:var(--text3);letter-spacing:0.1em;}
+    .chart-badge{font-family:var(--orbitron);font-size:0.6rem;color:var(--accent);background:rgba(0,200,255,0.08);border:1px solid rgba(0,200,255,0.2);padding:2px 8px;border-radius:10px;}
+
+    .sidebar{display:flex;flex-direction:column;gap:12px;}
+    .card{background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;transition:border-color 0.3s;}
+    .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,200,255,0.3),transparent);}
+    .card-title{font-family:var(--orbitron);font-size:0.6rem;color:var(--text3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+    .card-title::before{content:'';display:inline-block;width:3px;height:10px;background:var(--accent);border-radius:2px;}
+
+    .count-card{text-align:center;padding:20px 18px;}
+    .count-ring{display:inline-flex;align-items:center;justify-content:center;width:110px;height:110px;border-radius:50%;border:2px solid var(--border2);background:radial-gradient(circle,rgba(0,200,255,0.05),transparent);margin:0 auto 12px;position:relative;transition:all 0.4s;}
+    .count-ring.safe-ring{border-color:var(--safe);box-shadow:0 0 25px var(--safe-glow);}
+    .count-ring.moderate-ring{border-color:var(--moderate);box-shadow:0 0 25px var(--moderate-glow);}
+    .count-ring.danger-ring{border-color:var(--danger);box-shadow:0 0 30px var(--danger-glow);animation:ring-pulse 1s infinite;}
+    @keyframes ring-pulse{0%,100%{box-shadow:0 0 30px var(--danger-glow)}50%{box-shadow:0 0 50px rgba(239,68,68,0.4)}}
+    .count-number{font-family:var(--orbitron);font-size:3rem;font-weight:900;line-height:1;color:var(--accent);transition:color 0.4s;}
+    .count-unit{font-size:0.6rem;color:var(--text3);margin-top:2px;letter-spacing:0.1em;}
+    .count-label{font-size:0.75rem;color:var(--text2);letter-spacing:0.05em;}
+
+    .risk-badge{text-align:center;padding:12px;border-radius:8px;font-family:var(--orbitron);font-size:0.9rem;font-weight:700;letter-spacing:0.15em;border:1px solid;transition:all 0.4s;position:relative;overflow:hidden;}
+    .risk-badge::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.05),transparent);pointer-events:none;}
+    .risk-badge.safe{color:var(--safe);border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.08);}
+    .risk-badge.moderate{color:var(--moderate);border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);}
+    .risk-badge.danger{color:var(--danger);border-color:rgba(239,68,68,0.5);background:rgba(239,68,68,0.1);animation:badge-pulse 1s infinite;}
+    @keyframes badge-pulse{0%,100%{background:rgba(239,68,68,0.1)}50%{background:rgba(239,68,68,0.2)}}
+    .risk-icon{font-size:1.3rem;margin-bottom:4px;display:block;}
+
+    .meter-bar{height:10px;background:rgba(255,255,255,0.05);border-radius:5px;overflow:hidden;}
+    .meter-fill{height:100%;border-radius:5px;transition:width 0.6s ease,background 0.4s;}
+    .meter-zones{display:flex;justify-content:space-between;margin-top:6px;font-size:0.6rem;color:var(--text3);font-family:var(--orbitron);}
+    .meter-zone{display:flex;align-items:center;gap:4px;}
+    .zone-dot{width:5px;height:5px;border-radius:50%;}
+
+    .threshold-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+    .threshold-item label{display:block;font-size:0.6rem;color:var(--text3);font-family:var(--orbitron);letter-spacing:0.08em;margin-bottom:5px;}
+    .threshold-item input{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border2);color:var(--text);font-family:var(--orbitron);font-size:1rem;padding:8px 10px;border-radius:6px;outline:none;transition:border-color 0.2s;text-align:center;}
+    .threshold-item input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,200,255,0.1);}
+
+    .btn{width:100%;padding:10px 14px;border-radius:7px;font-family:var(--orbitron);font-size:0.65rem;letter-spacing:0.06em;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;border:1px solid;}
+    .btn:last-child{margin-bottom:0;}
+    .btn-primary{background:rgba(0,200,255,0.1);border-color:rgba(0,200,255,0.3);color:var(--accent);}
+    .btn-primary:hover{background:rgba(0,200,255,0.18);border-color:var(--accent);box-shadow:0 0 15px rgba(0,200,255,0.15);}
+    .btn-primary.active{background:rgba(0,200,255,0.2);border-color:var(--accent);}
+    .btn-success{background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.3);color:var(--safe);}
+    .btn-success:hover{background:rgba(16,185,129,0.15);border-color:var(--safe);}
+    .btn-apply{background:rgba(0,200,255,0.08);border-color:rgba(0,200,255,0.2);color:var(--accent);}
+    .btn-apply:hover{background:rgba(0,200,255,0.15);}
+
+    .log-list{list-style:none;max-height:120px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+    .log-list li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.65rem;line-height:1.4;}
+    .log-time{font-family:var(--orbitron);font-size:0.6rem;color:var(--accent);min-width:62px;padding-top:1px;}
+    .log-msg{color:var(--text2);}
+    .alert-log .log-msg{color:var(--danger);}
+    .mod-log .log-msg{color:var(--moderate);}
+    .safe-log .log-msg{color:var(--safe);}
+    .info-log .log-msg{color:var(--text3);}
+
+    footer{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:10px 32px;font-family:var(--orbitron);font-size:0.55rem;color:var(--text3);border-top:1px solid var(--border);background:rgba(13,20,36,0.8);letter-spacing:0.08em;}
+    .footer-badges{display:flex;gap:8px;}
+    .footer-badge{background:rgba(0,200,255,0.06);border:1px solid rgba(0,200,255,0.15);padding:3px 8px;border-radius:10px;color:var(--accent);font-size:0.55rem;}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <div class="logo-icon">👁</div>
+    <div>
+      <div class="logo-text">CROWDSENSE</div>
+      <div class="logo-sub">AI SURVEILLANCE SYSTEM</div>
+    </div>
+  </div>
+  <div class="status-pill"><div class="live-dot"></div>LIVE MONITORING</div>
+  <div class="header-right">
+    <div class="header-stat"><div class="header-stat-val" id="clock">--:--:--</div><div class="header-stat-label">LOCAL TIME</div></div>
+    <div class="divider"></div>
+    <div class="header-stat"><div class="header-stat-val" id="uptime">00:00:00</div><div class="header-stat-label">UPTIME</div></div>
+    <div class="divider"></div>
+    <div class="header-stat"><div class="header-stat-val" id="totalAlerts">0</div><div class="header-stat-label">TOTAL ALERTS</div></div>
+  </div>
+</header>
+
+<main>
+  <div class="left-col">
+    <!-- Video -->
+    <div class="video-wrapper">
+      <img src="/video_feed" alt="Live Feed"/>
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div class="cam-label"><div class="live-dot"></div>CAM-01 &nbsp;·&nbsp; YOLOv8</div>
+      <div class="source-badge" id="sourceBadge">📷 WEBCAM</div>
+      <div class="alert-overlay" id="alertOverlay"></div>
+      <div class="alert-banner" id="alertBanner">⚠ HIGH CROWD DENSITY DETECTED</div>
+    </div>
+
+    <!-- Upload Panel -->
+    <div class="upload-panel">
+      <div class="upload-panel-inner">
+        <div class="source-tabs">
+          <button class="source-tab active" id="tabWebcam" onclick="switchSource('webcam')">📷 WEBCAM</button>
+          <button class="source-tab" id="tabVideo" onclick="switchSource('video')">🎬 VIDEO FILE</button>
+        </div>
+        <div class="upload-zone" id="uploadZone" style="display:none">
+          <div class="file-input-wrap">
+            <input type="file" id="videoFile" accept="video/*" onchange="updateFileName(this)"/>
+            <div class="file-input-label" id="fileLabel">📁 Choose video file (mp4, avi, mkv...)</div>
+          </div>
+          <button class="upload-btn" onclick="uploadVideo()">⬆ ANALYZE</button>
+        </div>
+        <div class="upload-status" id="uploadStatus"></div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">CROWD COUNT HISTORY</div>
+        <div class="chart-badge" id="chartBadge">LIVE</div>
+      </div>
+      <canvas id="crowdChart" style="height:90px"></canvas>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="card count-card">
+      <div class="count-ring" id="countRing">
+        <div><div class="count-number" id="countNum">0</div><div class="count-unit">PEOPLE</div></div>
+      </div>
+      <div class="count-label">DETECTED INDIVIDUALS</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Risk Assessment</div>
+      <div class="risk-badge safe" id="riskBadge">
+        <span class="risk-icon" id="riskIcon">🟢</span>
+        <span id="riskText">SAFE</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Density Meter</div>
+      <div class="meter-bar"><div class="meter-fill" id="meterFill" style="width:0%;background:var(--safe)"></div></div>
+      <div class="meter-zones">
+        <div class="meter-zone"><div class="zone-dot" style="background:var(--safe)"></div><span id="safeLabel">SAFE ≤3</span></div>
+        <div class="meter-zone"><div class="zone-dot" style="background:var(--moderate)"></div><span id="modLabel">MOD ≤6</span></div>
+        <div class="meter-zone"><div class="zone-dot" style="background:var(--danger)"></div><span>HIGH 7+</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Threshold Control</div>
+      <div class="threshold-grid">
+        <div class="threshold-item"><label>SAFE MAX</label><input type="number" id="safeInput" value="3" min="1" max="100"/></div>
+        <div class="threshold-item"><label>MOD MAX</label><input type="number" id="modInput" value="6" min="1" max="100"/></div>
+      </div>
+      <button class="btn btn-apply" onclick="updateThreshold()">⚙ APPLY THRESHOLDS</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Controls</div>
+      <button class="btn btn-primary" id="heatmapBtn" onclick="toggleHeatmap()">🌡 TOGGLE HEATMAP</button>
+      <button class="btn btn-success" onclick="exportReport()">📊 EXPORT EXCEL REPORT</button>
+    </div>
+
+    <div class="card" style="flex:1">
+      <div class="card-title">Event Log</div>
+      <ul class="log-list" id="logList"></ul>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div>CROWDSENSE AI © 2026 · CAM-01 ACTIVE</div>
+  <div class="footer-badges">
+    <div class="footer-badge">YOLOv8</div>
+    <div class="footer-badge">FLASK</div>
+    <div class="footer-badge">OPENCV</div>
+    <div class="footer-badge">AI POWERED</div>
+  </div>
+</footer>
+
+<script>
+  let startTime = Date.now();
+  function updateClock() {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB');
+    const s = Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('uptime').textContent =
+      `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  }
+  setInterval(updateClock, 1000); updateClock();
+
+  // Chart
+  const ctx = document.getElementById('crowdChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type:'line',
+    data:{labels:[],datasets:[{label:'People',data:[],borderColor:'#00c8ff',backgroundColor:'rgba(0,200,255,0.06)',borderWidth:2,pointRadius:2,tension:0.4,fill:true}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#4b5e78',font:{size:9},maxTicksLimit:6},grid:{color:'rgba(255,255,255,0.04)'}},
+        y:{ticks:{color:'#4b5e78',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'},beginAtZero:true}
+      }
+    }
+  });
+
+  // Source switching
+  let currentSource = 'webcam';
+  function switchSource(src) {
+    currentSource = src;
+    document.getElementById('tabWebcam').classList.toggle('active', src==='webcam');
+    document.getElementById('tabVideo').classList.toggle('active', src==='video');
+    document.getElementById('uploadZone').style.display = src==='video' ? 'flex' : 'none';
+    if (src === 'webcam') {
+      fetch('/switch_source', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:'webcam'})});
+      document.getElementById('sourceBadge').textContent = '📷 WEBCAM';
+      addLog('Switched to webcam', 'info-log');
+    }
+  }
+
+  function updateFileName(input) {
+    const name = input.files[0]?.name || 'Choose video file...';
+    document.getElementById('fileLabel').textContent = '📁 ' + name;
+  }
+
+  async function uploadVideo() {
+    const file = document.getElementById('videoFile').files[0];
+    if (!file) { alert('Please select a video file first!'); return; }
+    const status = document.getElementById('uploadStatus');
+    status.style.color = 'var(--accent)';
+    status.textContent = '⏳ Uploading...';
+    const formData = new FormData();
+    formData.append('video', file);
+    try {
+      const res = await fetch('/upload_video', {method:'POST', body: formData});
+      const data = await res.json();
+      if (data.status === 'success') {
+        status.style.color = 'var(--safe)';
+        status.textContent = '✅ Analyzing: ' + data.filename;
+        document.getElementById('sourceBadge').textContent = '🎬 VIDEO';
+        document.getElementById('chartBadge').textContent = 'VIDEO';
+        addLog('Video uploaded: ' + data.filename, 'safe-log');
+      } else {
+        status.style.color = 'var(--danger)';
+        status.textContent = '❌ Error: ' + data.error;
+      }
+    } catch(e) {
+      status.style.color = 'var(--danger)';
+      status.textContent = '❌ Upload failed';
+    }
+  }
+
+  // Heatmap
+  let heatmapOn = false;
+  async function toggleHeatmap() {
+    const res = await fetch('/toggle_heatmap');
+    const data = await res.json();
+    heatmapOn = data.heatmap;
+    document.getElementById('heatmapBtn').classList.toggle('active', heatmapOn);
+    document.getElementById('heatmapBtn').textContent = heatmapOn ? '🌡 HEATMAP: ON' : '🌡 TOGGLE HEATMAP';
+    addLog(heatmapOn ? 'Heatmap enabled' : 'Heatmap disabled', 'info-log');
+  }
+
+  // Threshold
+  async function updateThreshold() {
+    const safe = parseInt(document.getElementById('safeInput').value);
+    const mod = parseInt(document.getElementById('modInput').value);
+    if (mod <= safe) { alert('Moderate must be greater than Safe!'); return; }
+    await fetch('/set_threshold', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({safe,moderate:mod})});
+    document.getElementById('safeLabel').textContent = `SAFE ≤${safe}`;
+    document.getElementById('modLabel').textContent = `MOD ≤${mod}`;
+    addLog(`Thresholds → Safe:${safe} Mod:${mod}`, 'info-log');
+  }
+
+  function exportReport() { window.location.href = '/export_report'; addLog('Excel report downloaded', 'safe-log'); }
+
+  function addLog(msg, cls) {
+    const list = document.getElementById('logList');
+    const li = document.createElement('li'); li.className = cls;
+    const t = document.createElement('span'); t.className = 'log-time'; t.textContent = new Date().toLocaleTimeString('en-GB');
+    const m = document.createElement('span'); m.className = 'log-msg'; m.textContent = msg;
+    li.appendChild(t); li.appendChild(m); list.prepend(li);
+    if (list.children.length > 40) list.removeChild(list.lastChild);
+  }
+
+  let beepInterval = null;
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playBeep() {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.value = 880; o.type = 'square';
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.4);
+    o.start(); o.stop(audioCtx.currentTime+0.4);
+  }
+  function manageAlarm(on) {
+    if (on && !beepInterval) { beepInterval = setInterval(playBeep, 1200); playBeep(); }
+    else if (!on && beepInterval) { clearInterval(beepInterval); beepInterval = null; }
+  }
+
+  let lastRisk = '', totalAlerts = 0;
+  async function fetchStats() {
+    try {
+      const {count, risk} = await (await fetch('/stats')).json();
+      document.getElementById('countNum').textContent = count;
+      const ring = document.getElementById('countRing');
+      ring.className = 'count-ring ' + (risk==='SAFE'?'safe-ring':risk==='MODERATE'?'moderate-ring':'danger-ring');
+      document.getElementById('countNum').style.color = risk==='SAFE'?'var(--safe)':risk==='MODERATE'?'var(--moderate)':'var(--danger)';
+      const icons = {'SAFE':'🟢','MODERATE':'🟡','HIGH RISK':'🔴'};
+      const badge = document.getElementById('riskBadge');
+      badge.className = 'risk-badge '+(risk==='SAFE'?'safe':risk==='MODERATE'?'moderate':'danger');
+      document.getElementById('riskIcon').textContent = icons[risk];
+      document.getElementById('riskText').textContent = risk;
+      const modMax = parseInt(document.getElementById('modInput').value);
+      const fill = document.getElementById('meterFill');
+      fill.style.width = Math.min((count/(modMax*1.5))*100,100)+'%';
+      fill.style.background = risk==='SAFE'?'var(--safe)':risk==='MODERATE'?'var(--moderate)':'var(--danger)';
+      document.getElementById('alertOverlay').classList.toggle('show', risk==='HIGH RISK');
+      document.getElementById('alertBanner').classList.toggle('show', risk==='HIGH RISK');
+      manageAlarm(risk==='HIGH RISK');
+      if (risk !== lastRisk) {
+        const cls = risk==='SAFE'?'safe-log':risk==='MODERATE'?'mod-log':'alert-log';
+        addLog(`Status → ${risk} (${count} people)`, cls);
+        if (risk==='HIGH RISK') { totalAlerts++; document.getElementById('totalAlerts').textContent = totalAlerts; }
+        lastRisk = risk;
+      }
+    } catch(e) {}
+  }
+
+  async function fetchHistory() {
+    try {
+      const data = await (await fetch('/history')).json();
+      chart.data.labels = data.map(d=>d.time);
+      chart.data.datasets[0].data = data.map(d=>d.count);
+      chart.update();
+    } catch(e) {}
+  }
+
+  setInterval(fetchStats, 800);
+  setInterval(fetchHistory, 2000);
+  fetchStats(); fetchHistory();
+  addLog('System initialized · CAM-01 active', 'info-log');
+</script>
+</body>
+</html>
