@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# YOLO / ML
+*.pt
+runs/
+datasets/
+
+# Outputs
+*.xlsx
+*.csv
+
+# Environment
+.env

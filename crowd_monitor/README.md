@@ -1,39 +1,104 @@
-# CrowdSense — AI Crowd Monitoring System
+# CrowdSense – Real-Time Crowd Monitoring & Risk Alert System
 
-## Setup
+CrowdSense is a real-time crowd monitoring application that uses computer vision and deep learning to detect people, analyze crowd density, and identify potential stampede risk situations. The system processes live video feeds and generates alerts when crowd conditions become unsafe.
 
+---
+
+## Key Features
+- Real-time person detection using **YOLOv8**
+- Live webcam and video file analysis
+- Crowd density–based risk level classification
+- Multi-level risk system (SAFE, MODERATE, HIGH, CRITICAL)
+- Automated alert generation for unsafe crowd conditions
+- Alert logging in CSV format
+- Excel report export for crowd analysis data
+- Web-based dashboard for real-time monitoring
+
+---
+
+## Tech Stack
+- **Language:** Python  
+- **Deep Learning:** YOLOv8 (Ultralytics)  
+- **Computer Vision:** OpenCV  
+- **Backend:** Flask  
+- **Frontend:** HTML, CSS, JavaScript  
+- **Data & Reporting:** CSV, Excel (openpyxl)
+
+---
+
+## How It Works
+1. Captures live video from webcam or uploaded video files  
+2. Detects people in each frame using YOLOv8  
+3. Calculates crowd density and movement patterns  
+4. Determines crowd risk level based on predefined thresholds  
+5. Triggers alerts and logs events when risk is high  
+
+---
+
+## Project Structure
+```
+crowd_monitor/
+├── app.py
+├── detector.py
+├── risk_analyzer.py
+├── streaming.py
+├── alerting.py
+├── routes.py
+├── config.py
+├── requirements.txt
+├── templates/
+├── static/
+```
+
+---
+
+## Setup Instructions
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/your-username/crowd_monitor.git
+cd crowd_monitor
+```
+
+### 2. Create and activate virtual environment
+```bash
+python -m venv venv
+# Windows
+venv\Scripts\activate
+# Linux / Mac
+source venv/bin/activate
+```
+
+### 3. Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-## Run
-
+### 4. Run the application
 ```bash
 python app.py
 ```
 
-Then open your browser at: **http://localhost:5000**
+Open browser at: `http://localhost:5000`
 
-## Project Structure
+---
 
-```
-crowd_monitor/
-├── app.py           # Flask server + video stream
-├── detector.py      # YOLOv8 person detection + risk logic
-├── templates/
-│   └── index.html   # Live dashboard UI
-└── requirements.txt
-```
+## Use Cases
+- Public safety and crowd monitoring  
+- Event and festival management  
+- Smart surveillance systems  
+- Crowd risk analysis and prevention  
 
-## Risk Levels
+---
 
-| People Count | Status    |
-|-------------|-----------|
-| 0 – 20      | SAFE      |
-| 21 – 40     | MODERATE  |
-| 41+         | HIGH RISK |
+## Future Enhancements
+- Crowd density heatmap visualization  
+- Cloud-based alert notifications  
+- Multi-camera support  
+- Advanced analytics dashboard  
 
-## Notes
-- Make sure your webcam is connected (device index 0).
-- For a video file instead of webcam, change `cv2.VideoCapture(0)` to `cv2.VideoCapture("your_video.mp4")` in `app.py`.
-- YOLOv8n model (`yolov8n.pt`) will auto-download on first run.
+---
+
+## Author
+Durga Pavan 
+GitHub: https://github.com/DurgaPavan
